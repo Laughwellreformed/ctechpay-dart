@@ -1,0 +1,28 @@
+name: ctechpay
+description: Official Flutter and Dart SDK for CtechPay in-app Airtel Money payments and card checkout status checks.
+version: 0.1.0
+homepage: https://ctechpay.com
+repository: https://github.com/ctechpay/ctechpay-dart
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.10.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  webview_flutter: ^4.4.4
+  webview_flutter_android: ^4.12.0
+  webview_flutter_wkwebview: ^3.25.1
+
+flutter:
+  assets:
+    - assets/images/airtel-money.webp
+    - assets/images/cards.png
+    - assets/images/ctechpay.png
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
