@@ -251,7 +251,7 @@ class CtechPayAirtelResource {
       transactionId: transactionId,
       rawResponse: latest,
       message: lastError == null
-          ? 'Payment is still pending. Please verify the transaction status before retrying.'
+          ? 'Payment was not completed. Please verify the transaction status before retrying.'
           : 'Payment status could not be confirmed yet. Please verify the transaction status before retrying.',
     );
   }
@@ -373,26 +373,71 @@ class CtechPayAirtelResource {
       response,
       const ['data', 'transaction', 'status'],
     )?.toLowerCase();
+    final deepNestedStatus = _nestedString(
+      response,
+      const ['data', 'data', 'transaction', 'status'],
+    )?.toLowerCase();
     final resultCode = _firstString(response, const [
       'result_code',
+    ])?.toUpperCase();
+    final responseCode = _firstString(response, const [
       'response_code',
     ])?.toUpperCase();
     final nestedResultCode = _nestedString(
       response,
       const ['status', 'result_code'],
     )?.toUpperCase();
+    final nestedResponseCode = _nestedString(
+      response,
+      const ['status', 'response_code'],
+    )?.toUpperCase();
+    final deepNestedResultCode = _nestedString(
+      response,
+      const ['data', 'status', 'result_code'],
+    )?.toUpperCase();
+    final deepNestedResponseCode = _nestedString(
+      response,
+      const ['data', 'status', 'response_code'],
+    )?.toUpperCase();
     final message = _firstString(response, const ['message'])?.toLowerCase();
 
-    final effectiveStatus = status ?? nestedStatus;
-    final effectiveResultCode = resultCode ?? nestedResultCode;
+    final effectiveStatus = _cleanAirtelStatus(
+      status ?? nestedStatus ?? deepNestedStatus,
+    );
+    final effectiveResultCode =
+        resultCode ?? nestedResultCode ?? deepNestedResultCode;
+    final effectiveResponseCode =
+        responseCode ?? nestedResponseCode ?? deepNestedResponseCode;
+
+    final isInProgress = effectiveStatus == 'tip' ||
+        effectiveStatus == 'tp' ||
+        effectiveStatus == 'pending' ||
+        effectiveStatus == 'processing' ||
+        effectiveStatus == 'inprogress' ||
+        effectiveStatus == 'transactioninprogress' ||
+        effectiveResponseCode == 'DP00800001000' ||
+        effectiveResponseCode == 'DP00800001006' ||
+        (message != null &&
+            (message.contains('in progress') ||
+                message.contains('pending') ||
+                message.contains('processing')));
+
+    if (isInProgress) {
+      return CtechPayPaymentStatus.pending;
+    }
 
     if (effectiveStatus == 'ts' ||
         effectiveStatus == 'completed' ||
         effectiveStatus == 'success' ||
         effectiveStatus == 'successful' ||
         effectiveStatus == 'paid' ||
-        effectiveResultCode == 'ESB000010' ||
-        effectiveResultCode == 'SUCCESS' ||
+        effectiveResponseCode == 'DP00800001001' ||
+        (effectiveResultCode == 'SUCCESS' &&
+            (effectiveStatus == 'ts' ||
+                effectiveStatus == 'completed' ||
+                effectiveStatus == 'success' ||
+                effectiveStatus == 'successful' ||
+                effectiveStatus == 'paid')) ||
         (message != null &&
             (message.contains('successfully processed') ||
                 message.contains('transaction successful')))) {
@@ -404,15 +449,39 @@ class CtechPayAirtelResource {
         effectiveStatus == 'failure' ||
         effectiveStatus == 'rejected' ||
         effectiveStatus == 'cancelled' ||
+        effectiveStatus == 'canceled' ||
         effectiveStatus == 'expired' ||
+        effectiveResponseCode == 'DP00800001002' ||
+        effectiveResponseCode == 'DP00800001003' ||
+        effectiveResponseCode == 'DP00800001004' ||
+        effectiveResponseCode == 'DP00800001005' ||
+        effectiveResponseCode == 'DP00800001007' ||
+        effectiveResponseCode == 'DP00800001008' ||
+        effectiveResponseCode == 'DP00800001010' ||
+        effectiveResponseCode == 'DP00800001024' ||
+        effectiveResponseCode == 'DP00800001025' ||
         (message != null &&
             (message.contains('failed') ||
                 message.contains('insufficient') ||
-                message.contains('rejected')))) {
+                message.contains('rejected') ||
+                message.contains('cancelled') ||
+                message.contains('canceled') ||
+                message.contains('timed out')))) {
       return CtechPayPaymentStatus.failed;
     }
 
     return CtechPayPaymentStatus.pending;
+  }
+
+  String? _cleanAirtelStatus(String? value) {
+    if (value == null) {
+      return null;
+    }
+
+    final cleaned =
+        value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '').trim();
+
+    return cleaned.isEmpty ? null : cleaned;
   }
 
   String? _firstString(Map<String, dynamic> response, List<String> keys) {
